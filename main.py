@@ -3,8 +3,7 @@ import asyncio
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.enums import ParseMode
-from aiohttp import web
-from config import BOT_TOKEN, SMARTLINK_URL, WEBHOOK_URL, PORT, WEBHOOK_PATH
+from config import BOT_TOKEN, SMARTLINK_URL
 
 # Настройка логирования
 logging.basicConfig(
@@ -74,55 +73,20 @@ async def error_handler(update, exception):
     """
     logger.error(f"Ошибка диспетчера: {exception}", exc_info=True)
 
-# Webhook обработчик
-async def handle_webhook(request):
+# Основная функция для запуска бота
+async def main():
     """
-    Обработчик webhook запросов от Telegram.
+    Запуск бота через polling.
     """
     try:
-        data = await request.json()
-        update = types.Update(**data)
-        await dp.feed_update(bot, update)
-        return web.Response(status=200)
+        logger.info("🚀 Запуск бота через polling...")
+        await dp.start_polling(bot)
     except Exception as e:
-        logger.error(f"Ошибка при обработке webhook: {e}", exc_info=True)
-        return web.Response(status=500)
-
-# Инициализация webhook
-async def on_startup(app):
-    """
-    Запуск webhook при старте приложения.
-    """
-    try:
-        logger.info(f"Подключение webhook к {WEBHOOK_URL}")
-        await bot.set_webhook(url=WEBHOOK_URL)
-        logger.info("Webhook успешно установлен")
-    except Exception as e:
-        logger.error(f"Ошибка при установке webhook: {e}", exc_info=True)
-
-async def on_shutdown(app):
-    """
-    Остановка webhook при завершении приложения.
-    """
-    try:
-        logger.info("Удаление webhook")
-        await bot.delete_webhook()
+        logger.error(f"Ошибка при запуске polling: {e}", exc_info=True)
+    finally:
         await bot.session.close()
-        logger.info("Webhook удалён, сессия закрыта")
-    except Exception as e:
-        logger.error(f"Ошибка при удалении webhook: {e}", exc_info=True)
+        logger.info("✅ Бот остановлен")
 
-# Запуск через uvicorn
+# Запуск бота
 if __name__ == "__main__":
-    # Создаём приложение aiohttp
-    app = web.Application()
-    
-    # Регистрируем маршрут для webhook
-    app.router.add_post(WEBHOOK_PATH, handle_webhook)
-    
-    # Регистрируем обработчики запуска и остановки
-    app.on_startup.append(on_startup)
-    app.on_shutdown.append(on_shutdown)
-    
-    logger.info(f"Запуск сервера на порту {PORT}")
-    web.run_app(app, port=PORT, print=lambda *args: logger.info(" ".join(map(str, args))))
+    asyncio.run(main())
